@@ -14,6 +14,7 @@ class InstalledTab(QWidget):
     def __init__(self, lang_code):
         super().__init__()
         self.lang = lang_code
+        self._threads = set()
         self.load_thread = None
         self.details_thread = None
         self.uninstall_thread = None
@@ -52,6 +53,8 @@ class InstalledTab(QWidget):
     def _start_task(self, attribute, task, args, on_result, on_error):
         thread = TaskThread(task, *args)
         setattr(self, attribute, thread)
+        self._threads.add(thread)
+        thread.finished.connect(lambda current=thread: self._threads.discard(current))
         thread.result_ready.connect(on_result)
         thread.error_occurred.connect(on_error)
         thread.finished.connect(thread.deleteLater)

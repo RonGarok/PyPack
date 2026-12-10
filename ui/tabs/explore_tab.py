@@ -14,6 +14,7 @@ class ExploreTab(QWidget):
     def __init__(self, lang_code):
         super().__init__()
         self.lang = lang_code
+        self._threads = set()
         self.search_thread = None
         self.details_thread = None
         self.install_thread = None
@@ -54,6 +55,8 @@ class ExploreTab(QWidget):
     def _start_task(self, attribute, task, args, on_result, on_error):
         thread = TaskThread(task, *args)
         setattr(self, attribute, thread)
+        self._threads.add(thread)
+        thread.finished.connect(lambda current=thread: self._threads.discard(current))
         thread.result_ready.connect(on_result)
         thread.error_occurred.connect(on_error)
         thread.finished.connect(thread.deleteLater)
