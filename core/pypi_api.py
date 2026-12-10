@@ -1,88 +1,87 @@
+"""Small, resilient client for the public PyPI website."""
+from __future__ import annotations
+
+from html.parser import HTMLParser
+from urllib.parse import quote_plus
+
 import requests
-import difflib
-import os
 
-CACHE_FILE = "pypi_cache.txt"
-
-
-def update_cache():
-    """
-    Télécharge la liste complète des paquets PyPI et la stocke localement.
-    """
-    print("Mise à jour du cache PyPI...")
-
-    url = "https://pypi.org/simple/"
-    r = requests.get(url, timeout=10)
-
-    if r.status_code != 200:
-        print("Impossible de mettre à jour le cache PyPI.")
-        return
-
-    # Extraction simple des noms de paquets depuis les balises <a>
-    lines = r.text.split("\n")
-    packages = []
-
-    for line in lines:
-        if "<a href=" in line:
-            # Exemple : <a href="...">nom</a>
-            start = line.find(">") + 1
-            end = line.find("</a>")
-            name = line[start:end].strip()
-            if name:
-                packages.append(name)
-
-    # Sauvegarde
-    with open(CACHE_FILE, "w", encoding="utf-8") as f:
-        for p in packages:
-            f.write(p + "\n")
-
-    print(f"Cache PyPI mis à jour ({len(packages)} paquets).")
+PYPI_ROOT = "https://pypi.org"
+TIMEOUT = (4, 12)
+HEADERS = {"User-Agent": "PyPack/2.1 (+https://github.com/RonGarok/PyPack)"}
 
 
-def load_cache():
-    """
-    Charge la liste des paquets depuis le cache local.
-    """
-    if not os.path.exists(CACHE_FILE):
-        update_cache()
+class _SearchParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: list[str] = []
+        self._inside_name = False
 
-    with open(CACHE_FILE, "r", encoding="utf-8") as f:
-        return [line.strip() for line in f.readlines()]
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        classes = attributes.get("class", "") or ""
+        if tag == "h3" and "package-snippet__name" in classes.split():
+            self._inside_name = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "h3":
+            self._inside_name = False
+
+    def handle_data(self, data: str) -> None:
+        if self._inside_name:
+            name = data.strip()
+            if name and name not in self.names:
+                self.names.append(name)
 
 
-def search_pypi(query: str):
-    """
-    Recherche intelligente basée sur fuzzy matching.
-    """
+def search_pypi(query: str, limit: int = 30) -> list[str]:
+    """Search PyPI's HTML results page; never download the entire package index."""
+    query = query.strip()
     if not query:
         return []
+    if limit < 1:
+        return []
 
-    all_packages = load_cache()
-
-    # Fuzzy matching
-    matches = difflib.get_close_matches(query, all_packages, n=30, cutoff=0.1)
-
-    return matches
-
-
-def get_package_info(name: str):
-    """
-    Infos d'un paquet via l'API JSON officielle.
-    """
-    url = f"https://pypi.org/pypi/{name}/json"
+    url = f"{PYPI_ROOT}/search/?q={quote_plus(query)}"
     try:
-        r = requests.get(url, timeout=5)
-        if r.status_code != 200:
+        response = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        response.raise_for_status()
+    except requests.RequestException:
+        return []
+
+    parser = _SearchParser()
+    parser.feed(response.text)
+    return parser.names[:limit]
+
+
+def get_package_info(name: str) -> dict[str, str | None] | None:
+    """Return normalized package metadata, or None when unavailable."""
+    normalized = name.strip()
+    if not normalized:
+        return None
+
+    url = f"{PYPI_ROOT}/pypi/{quote_plus(normalized)}/json"
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        if response.status_code == 404:
             return None
-        data = r.json()
-    except Exception:
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError):
         return None
 
     info = data.get("info", {})
+    if not isinstance(info, dict):
+        return None
+    project_urls = info.get("project_urls") or {}
+    homepage = info.get("home_page") or (
+        next(iter(project_urls.values()), None) if isinstance(project_urls, dict) else None
+    )
     return {
         "name": info.get("name"),
         "summary": info.get("summary"),
-        "home_page": info.get("home_page"),
-        "author": info.get("author"),
+        "home_page": homepage,
+        "author": info.get("author") or info.get("author_email"),
         "version": info.get("version"),
+        "license": info.get("license"),
     }

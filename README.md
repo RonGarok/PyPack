@@ -1,41 +1,46 @@
-# 🐍 PyPack — Gestionnaire de paquets Python moderne et intuitif
+# 🐍 PyPack
 
-PyPack est une application desktop légère et rapide permettant de rechercher, installer, mettre à jour et gérer les paquets Python sans jamais toucher au terminal.  
-Pensé pour les développeurs comme pour les débutants, PyPack combine **simplicité**, **performance**, et **accessibilité internationale**.
+PyPack est une application de bureau pour rechercher, installer, mettre à jour et désinstaller des paquets Python depuis une interface graphique.
 
----
+## Fonctionnalités
 
-## ✨ Fonctionnalités principales
+- Recherche de projets sur PyPI et consultation de leurs métadonnées.
+- Liste des paquets installés dans l'environnement Python ciblé.
+- Installation et désinstallation via une invocation directe de `python -m pip` (sans shell).
+- Paramètres de langue persistés dans le dossier utilisateur.
+- Interface sombre et adaptative.
 
-- 🔍 **Recherche intelligente**  
-  Fuzzy matching, suggestions instantanées, résultats robustes même hors‑ligne.
+## Prérequis
 
-- 🌍 **Interface multilingue automatique**  
-  Traduction instantanée via `googletrans` — aucune gestion manuelle de fichiers de langue.
+- Python 3.10 ou supérieur
+- Windows, Linux ou macOS
+- Accès réseau pour la recherche PyPI et les opérations en ligne
 
-- 📦 **Gestion complète des paquets**  
-  Installation, mise à jour, suppression, inspection des versions, tout en un clic.
+## Installation depuis les sources
 
-- ⚡ **Interface moderne et réactive**  
-  UI pensée pour la clarté, l’accessibilité et la fluidité.
-
-- 📝 **Feedback intégré**  
-  Un bouton dédié pour envoyer des retours et améliorer l’application.
-
-- 🛠️ **Architecture professionnelle**  
-  Séparation nette entre logique, UI, modules, et workflow Git propre (branches dev, release, features).
-
----
-
-## 🚀 Installation
-
-### Windows (recommandé)
-Téléchargez l’exécutable portable depuis la section **Releases**.  
-Aucune installation nécessaire : double‑cliquez et utilisez PyPack immédiatement.
-
-### Autres plateformes
 ```bash
 git clone https://github.com/RonGarok/PyPack.git
 cd PyPack
-pip install -r requirements.txt
+python -m venv .venv
+# Windows : .venv\Scripts\activate
+# Linux/macOS : source .venv/bin/activate
+python -m pip install -r requirements.txt
 python app.py
+```
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Notes de fiabilité
+
+- Les commandes pip ont un délai maximal et remontent des messages d'erreur lisibles.
+- Les noms de paquets sont validés avant exécution.
+- Les paramètres sont enregistrés atomiquement dans le dossier de configuration utilisateur.
+- La recherche ne télécharge plus l'index complet de PyPI sur le poste de l'utilisateur.
+
+## Contributions
+
+Les améliorations et rapports de bugs sont les bienvenus via les issues et pull requests GitHub.
